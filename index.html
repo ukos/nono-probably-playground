@@ -96,7 +96,8 @@
 <div id="scr-title" class="screen on">
   <img class="logo" src="assets/logo-probably.jpg" alt="PROBABLY — A Detective in Probabilities">
   <div class="start-wrap"><button class="start" id="btn-start">調査をはじめる</button></div>
-  <div class="ver">PROBABLY v1.9</div>
+  <div class="start-wrap"><button class="ghost" id="btn-sfx-toggle">効果音：オン</button></div>
+  <div class="ver">PROBABLY v2.0</div>
 </div>
 
 <!-- 事件選択 -->
@@ -148,9 +149,39 @@
 </div>
 
 <script src="mermaid.min.js"></script>
+<script src="nono-sfx.js"></script>
 <script>
 "use strict";
 if (window.mermaid) mermaid.initialize({ startOnLoad: false, theme: "dark", flowchart: { htmlLabels: true } });
+// ===== 効果音（NONO GAMES 標準 nono-sfx。本作には BGM がないため、効果音だけのオン/オフを持つ） =====
+Object.assign(SFX_FILES, {
+  tap: ["click_001.mp3"],
+  back: ["back_001.mp3"],
+  toggle: ["toggle_001.mp3"],
+  select: ["select_001.mp3"],
+  decide: ["confirmation_001.mp3"],
+  solved: ["confirmation_002.mp3"],
+  fail: ["error_001.mp3"],
+  update: ["tick_002.mp3"],
+  evidence: ["bookFlip1.mp3", "bookFlip2.mp3", "bookFlip3.mp3"],
+  open: ["bookOpen.mp3"]
+});
+let sfxOn = localStorage.getItem("probably-sfx-on") !== "0";
+let AC = null, masterGain = null;
+function ensureAudio() {
+  if (!AC) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    AC = new Ctx();
+    masterGain = AC.createGain();
+    masterGain.gain.value = sfxOn ? 1 : 0;
+    masterGain.connect(AC.destination);
+    sfxInit(AC, masterGain, "assets/sfx/");
+  }
+  if (AC.state === "suspended") AC.resume();
+}
+function playSfx(name, opt) { if (!sfxOn) return; ensureAudio(); sfx(name, opt); }
+function renderSfxToggle() { $("btn-sfx-toggle").textContent = sfxOn ? "効果音：オン" : "効果音：オフ"; }
 // ===== 台本データ（事件JSONと同一内容。検証は verify-case.mjs で実施） =====
 const CASES = [
 {"culprit":"saeki","deadline":{"minutes":150,"reason":"朝の回収便が瓶ケースを持ち去るまで"},"difficulty":1,"evidences":[{"id":"ev-breaker","likelihoods":{"mishima":0.1,"saeki":0.7,"takagi":0.4},"minutes":30,"name":"落とされたブレーカー","text":"配電盤を見ると、ブレーカーは故障ではなく、人の手で落とされた形跡があった。停電は偶然ではない。誰かが暗闇を必要とした。ブレーカーの場所を知っているのは、店に出入りする人間だけだ。"},{"id":"ev-footprints","likelihoods":{"mishima":0.15,"saeki":0.75,"takagi":0.2},"minutes":40,"name":"裏口からの濡れた足跡","text":"裏口からレジ裏まで、濡れた足跡が続いていた。雨の中を外から来て、裏口を通った者の足跡だ。表の客席側には、こんな足跡はない。"},{"id":"ev-debt","likelihoods":{"mishima":0.2,"saeki":0.2,"takagi":0.7},"minutes":20,"name":"高木のスマホの督促メッセージ","text":"高木のスマホには、借金の督促メッセージが何通も届いていた。金に困っているのは確かだ。だが、動機があることと、やったことは、別の話だ。"},{"id":"ev-bottlecase","likelihoods":{"mishima":0.05,"saeki":0.85,"takagi":0.1},"minutes":50,"name":"重すぎる瓶ケース","text":"回収予定の空の瓶ケースのうち1箱だけ、やけに重い。中を改めると、瓶の間に売上金の封筒が隠してあった。朝の回収便で、そのまま店の外へ運び出すつもりだったらしい。"},{"id":"ev-engine","likelihoods":{"mishima":0.1,"saeki":0.6,"takagi":0.2},"minutes":30,"name":"停電の瞬間のエンジン音","text":"向かいの店の主人が言うには、停電の直前、店の裏手で車のエンジンがかかる音がした。裏の路地に車を停められるのは、配達の車くらいだ。"},{"id":"ev-fingerprint","likelihoods":{"mishima":0.55,"saeki":0.15,"takagi":0.2},"minutes":40,"name":"レジの引き出しの指紋","text":"レジの引き出しから三島の指紋が出た。だが三島は以前、忙しい日にレジ打ちを手伝ったことがある。指紋があること自体は、あの夜に触った証拠にはならない。"}],"id":"case-001","intro":"商店街の小さなバー「灯」。雨の夜、閉店間際に突然の停電が起きた。電気が戻ったとき、レジ横に置いてあった売上金の封筒が消えていた。その夜、店の中にいたのは3人だけ。朝になれば酒屋の回収便が来て、空の瓶ケースは全部持っていかれてしまう。それまでに、誰が取ったのかを名指ししなければならない。","solution":"決め手は瓶ケースだ。売上金は朝の回収便で運び出すために、空の瓶ケースに隠されていた。それを扱えるのは配達員の佐伯だけだ。ブレーカーを落として暗闇を作り、裏口からレジ裏へ――足跡も、エンジン音も、全部つながる。高木には動機があったし、三島の指紋もあった。だが確率が指し示したのは、最初からずっと、佐伯だった。","suspects":[{"id":"takagi","intro":"働き始めて半年の若手。手際はいいが、最近元気がない。店の裏口や配電盤の場所は知っている。","name":"高木 蓮","prior":0.3333,"role":"バーの見習い店員"},{"id":"mishima","intro":"毎晩のように来る常連。停電のとき「トイレに行っていた」と言う。以前、忙しい日にレジ打ちを手伝ったことがある。","name":"三島 圭","prior":0.3333,"role":"常連客"},{"id":"saeki","intro":"その夜、閉店前に酒を届けに来た。配達ではいつも裏口を使い、空の瓶ケースを回収していく。","name":"佐伯 徹","prior":0.3334,"role":"酒屋の配達員"}],"title":"雨の夜、消えた売上金"},
@@ -228,6 +259,7 @@ function renderCases() {
 
 // ===== 調査 =====
 function startCase(c) {
+  playSfx("open", { vol: 0.7 });
   cur = { case: c, got: new Set(), used: 0, probs: computeProbs(c, new Set()), gains: {} };
   cur.h0 = entropyOf(cur.probs);
   renderPlay();
@@ -279,6 +311,8 @@ function renderPlay() {
       b.textContent = `${ev.name}（${ev.minutes}分）`;
       if (ev.minutes > left) { b.disabled = true; b.textContent = `${ev.name}（${ev.minutes}分 ― 時間が足りない）`; }
       b.addEventListener("click", () => {
+        playSfx("evidence", { vol: 0.8 });
+        setTimeout(() => playSfx("update", { vol: 0.35 }), 300);
         const hBefore = c.system === "entropy" ? entropyOf(cur.probs) : 0;
         cur.got.add(ev.id);
         cur.used += ev.minutes;
@@ -332,19 +366,20 @@ function renderAccuse() {
       const b = document.createElement("button");
       b.textContent = `${s.name}（${s.role}） ― 現在 ${pct(cur.probs[s.id])}`;
       b.addEventListener("click", () => {
+        playSfx("select", { vol: 0.6 });
         if (sel.has(s.id)) { sel.delete(s.id); b.classList.remove("selected"); }
         else if (sel.size < 2) { sel.add(s.id); b.classList.add("selected"); }
         confirm.disabled = sel.size !== 2;
       });
       list.appendChild(b);
     }
-    confirm.addEventListener("click", () => finish([...sel]));
+    confirm.addEventListener("click", () => { playSfx("decide", { vol: 0.8 }); finish([...sel]); });
     list.appendChild(confirm);
   } else {
     for (const s of c.suspects) {
       const b = document.createElement("button");
       b.textContent = `${s.name}（${s.role}） ― 現在 ${pct(cur.probs[s.id])}`;
-      b.addEventListener("click", () => finish(s.id));
+      b.addEventListener("click", () => { playSfx("decide", { vol: 0.8 }); finish(s.id); });
       list.appendChild(b);
     }
   }
@@ -367,6 +402,7 @@ function finish(accused) {
   const box = $("scorebox");
   renderSuspects($("result-suspects"), c, p);
   if (ok) {
+    playSfx("solved", { vol: 0.9 });
     const base = Math.round(accusedProb * 1000) / 10;
     const bonus = Math.round(left / c.deadline.minutes * 20);
     const score = Math.round((base + bonus) * 10) / 10;
@@ -394,6 +430,7 @@ function finish(accused) {
     bestNote.textContent = `この事件のベスト： ${save.best[c.id].score} 点（ランク${save.best[c.id].rank}）`;
     box.appendChild(bestNote);
   } else {
+    playSfx("fail", { vol: 0.5 });
     head.textContent = isPair ? "誤認 ― その組み合わせではなかった" : "誤認 ― その人は犯人ではなかった";
     head.className = "result-head ng";
     text.textContent = isPair
@@ -459,13 +496,21 @@ function openDiagramZoom(svg) {
 }
 
 // ===== 画面遷移 =====
-$("btn-start").addEventListener("click", () => { renderCases(); show("scr-cases"); });
-$("btn-to-title").addEventListener("click", () => show("scr-title"));
-$("btn-accuse").addEventListener("click", renderAccuse);
-$("btn-back-play").addEventListener("click", () => show("scr-play"));
-$("btn-quit").addEventListener("click", () => { renderCases(); show("scr-cases"); });
-$("btn-to-cases").addEventListener("click", () => { renderCases(); show("scr-cases"); });
+$("btn-start").addEventListener("click", () => { playSfx("tap", { vol: 0.5 }); renderCases(); show("scr-cases"); });
+$("btn-to-title").addEventListener("click", () => { playSfx("back", { vol: 0.5 }); show("scr-title"); });
+$("btn-accuse").addEventListener("click", () => { playSfx("tap", { vol: 0.5 }); renderAccuse(); });
+$("btn-back-play").addEventListener("click", () => { playSfx("back", { vol: 0.5 }); show("scr-play"); });
+$("btn-quit").addEventListener("click", () => { playSfx("back", { vol: 0.5 }); renderCases(); show("scr-cases"); });
+$("btn-to-cases").addEventListener("click", () => { playSfx("back", { vol: 0.5 }); renderCases(); show("scr-cases"); });
 $("btn-retry").addEventListener("click", () => startCase(cur.case));
+$("btn-sfx-toggle").addEventListener("click", () => {
+  sfxOn = !sfxOn;
+  localStorage.setItem("probably-sfx-on", sfxOn ? "1" : "0");
+  if (masterGain) masterGain.gain.value = sfxOn ? 1 : 0;
+  renderSfxToggle();
+  if (sfxOn) playSfx("toggle", { vol: 0.6 });
+});
+renderSfxToggle();
 </script>
 </body>
 </html>
